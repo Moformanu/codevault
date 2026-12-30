@@ -1,4 +1,4 @@
-export type ParsedKind = 'text';
+export type ParsedKind = 'text' | 'pdf' | 'docx';
 
 export const MAX_DOC_CHARS = 200_000;
 
@@ -13,7 +13,7 @@ const TEXT_EXTENSIONS = new Set([
   'csv', 'tsv', 'log', 'dockerfile', 'makefile', 'gradle', 'vue', 'svelte',
 ]);
 
-export const SUPPORTED_EXTENSIONS = new Set(TEXT_EXTENSIONS);
+export const SUPPORTED_EXTENSIONS = new Set([...TEXT_EXTENSIONS, 'pdf', 'docx']);
 
 export function getExtension(name: string): string {
   const base = name.split(/[\\/]/).pop() || name;
@@ -26,7 +26,11 @@ export function getExtension(name: string): string {
 }
 
 export function kindForExtension(ext: string): ParsedKind | null {
-  return TEXT_EXTENSIONS.has(ext.toLowerCase()) ? 'text' : null;
+  const lower = ext.toLowerCase();
+  if (lower === 'pdf') return 'pdf';
+  if (lower === 'docx') return 'docx';
+  if (TEXT_EXTENSIONS.has(lower)) return 'text';
+  return null;
 }
 
 export function isSupportedFile(name: string): boolean {
@@ -65,11 +69,54 @@ function stripHtml(html: string): string {
   }
 }
 
-/** Extract readable UTF-8 text from a supported text/code/note file payload. */
-export async function extractTextFromFile(_name: string, ext: string, data: ArrayBuffer): Promise<string> {
-  if (!kindForExtension(ext)) throw new Error(`Unsupported file type: .${ext || '?'}`);
+async function extractPdf(data: ArrayBuffer): Promise<string> {
+  // Dynamic import keeps the PDF engine out of the initial bundle.
+  const pdfjsModule = await import('pdfjs-dist/legacy/build/pdf.js');
+  const pdfjs = (pdfjsModule as unknown as { default?: typeof pdfjsModule }).default ?? pdfjsModule;
+  const workerUrl = (await import('pdfjs-dist/legacy/build/pdf.worker.min.js?url')).default;
+  pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 
-  const decoded = decodeText(data);
-  const raw = ext === 'html' || ext === 'htm' ? stripHtml(decoded) : decoded;
+  const loadingTask = pdfjs.getDocument({ data: new Uint8Array(data) });
+  const pdf = await loadingTask.promise;
+  try {
+    const pages: string[] = [];
+    const maxPages = Math.min(pdf.numPages, 400);
+    for (let pageNumber = 1; pageNumber <= maxPages; pageNumber += 1) {
+      const page = await pdf.getPage(pageNumber);
+      const content = await page.getTextContent();
+      const text = content.items
+        .map((item) => ('str' in item ? item.str : ''))
+        .join(' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+      if (text) pages.push(text);
+      if (pages.join('\n').length > MAX_DOC_CHARS) break;
+    }
+    return pages.join('\n\n');
+  } finally {
+    await pdf.destroy().catch(() => undefined);
+  }
+}
+
+async function extractDocx(data: ArrayBuffer): Promise<string> {
+  const mammoth = (await import('mammoth')).default;
+  const result = await mammoth.extractRawText({ arrayBuffer: data });
+  return result.value;
+}
+
+/** Extract readable UTF-8 text from a supported note, PDF or DOCX payload. */
+export async function extractTextFromFile(_name: string, ext: string, data: ArrayBuffer): Promise<string> {
+  const kind = kindForExtension(ext);
+  if (!kind) throw new Error(`Unsupported file type: .${ext || '?'}`);
+
+  let raw = '';
+  if (kind === 'pdf') {
+    raw = await extractPdf(data);
+  } else if (kind === 'docx') {
+    raw = await extractDocx(data);
+  } else {
+    const decoded = decodeText(data);
+    raw = ext === 'html' || ext === 'htm' ? stripHtml(decoded) : decoded;
+  }
   return normalizeExtractedText(raw);
 }

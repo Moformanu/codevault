@@ -21,7 +21,7 @@ export interface Question extends SeedQuestion {
   id: string;
   category: CategoryId;
   source: QuestionSource;
-  /** Human-readable origin, e.g. "notes/algorithms.md". */
+  /** Human-readable origin, e.g. "notes/algorithms.pdf". */
   sourceNote?: string;
   /** Note source id for questions generated from a scanned folder. */
   sourceId?: string;

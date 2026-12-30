@@ -40,8 +40,6 @@ import { EmptyState } from '../components/EmptyState';
 import { PageHeader } from '../components/PageHeader';
 import { ProgressBar } from '../components/ProgressBar';
 
-const ACCEPT = '.md,.markdown,.mdx,.txt,.text,.rst,.adoc,.html,.htm,.xml,.css,.scss,.sass,.less,.js,.jsx,.mjs,.cjs,.ts,.tsx,.json,.jsonc,.c,.h,.cc,.cpp,.cxx,.hpp,.hh,.cs,.java,.kt,.kts,.py,.rb,.php,.go,.rs,.swift,.scala,.lua,.r,.sql,.graphql,.gql,.sh,.bash,.zsh,.fish,.ps1,.bat,.yaml,.yml,.toml,.ini,.cfg,.conf,.env,.properties,.csv,.tsv,.log,.gradle,.vue,.svelte';
-
 type EngineChoice = 'auto' | GenerationEngine;
 
 interface RunResult {
@@ -127,7 +125,7 @@ export function NotesPage() {
       pushToast(
         {
           title: 'Nothing new to index',
-          message: errors[0] ?? 'No supported note files were found. Try Markdown, text or code notes.',
+          message: errors[0] ?? 'No supported note files were found. Try Markdown, text, PDF, DOCX or code notes.',
           variant: 'info',
         },
         5200,
@@ -314,7 +312,7 @@ export function NotesPage() {
         }
       />
 
-      <input ref={fileInputRef} type="file" multiple accept={ACCEPT} className="hidden" onChange={(event) => handleFilesPicked(event.target.files)} />
+      <input ref={fileInputRef} type="file" multiple className="hidden" onChange={(event) => handleFilesPicked(event.target.files)} />
       <input ref={dirInputRef} type="file" multiple className="hidden" onChange={(event) => handleFilesPicked(event.target.files)} />
 
       {/* Scan status */}
@@ -476,7 +474,7 @@ export function NotesPage() {
               <h2 className="mt-1 text-lg font-bold text-slate-50">Three steps to a personal question bank</h2>
               <div className="mt-5 space-y-3">
                 {[
-                  { step: '01', title: 'Scan your notes', body: 'Choose a folder or files: Markdown, text and code notes. Up to 300 files, 2 MB each. Dependency folders and hidden files are skipped.' },
+                  { step: '01', title: 'Scan your notes', body: 'Choose a folder or files: Markdown, text, code notes, PDF and DOCX. Up to 300 files, 2 MB each. Dependency folders and hidden files are skipped.' },
                   { step: '02', title: 'Generate questions', body: 'Pick a document and press Generate. Use an OpenAI-compatible LLM for nuanced questions, or the offline extractor with no setup at all.' },
                   { step: '03', title: 'Quiz yourself', body: 'Every generated question joins your bank under “From My Notes”, with source attribution and editable answers.' },
                 ].map((item) => (

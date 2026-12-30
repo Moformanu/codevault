@@ -75,7 +75,7 @@ export interface NoteDoc {
   name: string;
   path: string;
   ext: string;
-  kind: 'text';
+  kind: 'text' | 'pdf' | 'docx';
   text: string;
   size: number;
   words: number;
