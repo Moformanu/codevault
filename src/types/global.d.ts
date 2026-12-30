@@ -10,6 +10,18 @@ declare module 'mammoth' {
   export default mammoth;
 }
 
-declare module 'pdfjs-dist/legacy/build/pdf.js' {
-  export * from 'pdfjs-dist';
+declare module 'sql.js' {
+  interface SqlJsExecResult {
+    columns: string[];
+    values: Array<Array<unknown>>;
+  }
+  interface SqlJsDatabase {
+    exec: (sql: string) => SqlJsExecResult[];
+    close: () => void;
+  }
+  interface SqlJsStatic {
+    Database: new (data?: Uint8Array) => SqlJsDatabase;
+  }
+  const initSqlJs: (config?: { locateFile?: (file: string) => string }) => Promise<SqlJsStatic>;
+  export default initSqlJs;
 }

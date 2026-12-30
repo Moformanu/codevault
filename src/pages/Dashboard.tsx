@@ -453,7 +453,7 @@ export function Dashboard() {
             <p className="section-label mt-5">Notes Studio</p>
             <h2 className="mt-1 text-2xl font-extrabold tracking-tight text-slate-50">Turn your own notes into a quiz.</h2>
             <p className="mt-2 max-w-md text-sm leading-relaxed text-slate-400">
-              Point CodeVault at a folder of Markdown, PDF, DOCX or code notes. It reads them locally, then distills
+              Point CodeVault at a folder of Markdown, PDF, DOCX, Excel, PowerPoint, SQLite or code notes. It reads them locally, then distills
               multiple-choice questions — with an LLM or a fully offline extractor.
             </p>
             <div className="mt-4 flex flex-wrap gap-2 text-[11px]">

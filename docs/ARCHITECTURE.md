@@ -20,7 +20,7 @@ CodeVault is a browser-only single-page React application. It has no backend: ev
 ```
 
 - **HashRouter** keeps deep links working from any static host or sub-path.
-- **Vite** builds with `base: './'` and manual chunks for React, Motion and data libraries. PDF.js is loaded lazily only when a PDF is parsed.
+- **Vite** builds with `base: './'` and manual chunks for React, Motion and data libraries. PDF.js, SheetJS, JSZip and sql.js are loaded lazily only when that file type is parsed.
 - **No desktop runtime.** Notes are picked through the browser's File System Access API or a file input; all parsing stays on the device.
 
 ## 2. Data model (`src/data/db.ts`)
@@ -97,10 +97,10 @@ Twelve declarative definitions, each with `progress(context) => [current, target
 Picker (File System Access API | <input type=file>)
         │
         ▼
-fileScanner.ts ── limits: 300 files, 2 MB/file, skip hidden/symlink/deps
+fileScanner.ts ── limits: 300 files, 5 MB/file, skip hidden/symlink/deps
         │
         ▼
-parsers.ts ── text/UTF-8, HTML → DOMParser text, PDF → pdfjs-dist, DOCX → mammoth
+parsers.ts ── text/UTF-8, HTML → DOMParser text, PDF → pdfjs-dist, DOCX → mammoth, XLSX/XLS → SheetJS, PPTX → JSZip + XML, SQLite → sql.js
         │        normalize: NUL strip, newline normalise, 200k char cap
         ▼
 notes.ts addScanGroups() ── source id = hash(kind:path), doc id = hash(source:path:size)

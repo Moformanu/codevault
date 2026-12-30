@@ -1,4 +1,4 @@
-export type ParsedKind = 'text' | 'pdf' | 'docx';
+export type ParsedKind = 'text' | 'pdf' | 'docx' | 'spreadsheet' | 'presentation' | 'database';
 
 export const MAX_DOC_CHARS = 200_000;
 
@@ -13,7 +13,17 @@ const TEXT_EXTENSIONS = new Set([
   'csv', 'tsv', 'log', 'dockerfile', 'makefile', 'gradle', 'vue', 'svelte',
 ]);
 
-export const SUPPORTED_EXTENSIONS = new Set([...TEXT_EXTENSIONS, 'pdf', 'docx']);
+const SPREADSHEET_EXTENSIONS = new Set(['xlsx', 'xls', 'xlsm', 'xlsb', 'ods']);
+const PRESENTATION_EXTENSIONS = new Set(['pptx']);
+const DATABASE_EXTENSIONS = new Set(['sqlite', 'sqlite3', 'db', 'db3']);
+
+export const SUPPORTED_EXTENSIONS = new Set([
+  ...TEXT_EXTENSIONS,
+  'pdf', 'docx',
+  ...SPREADSHEET_EXTENSIONS,
+  ...PRESENTATION_EXTENSIONS,
+  ...DATABASE_EXTENSIONS,
+]);
 
 export function getExtension(name: string): string {
   const base = name.split(/[\\/]/).pop() || name;
@@ -29,6 +39,9 @@ export function kindForExtension(ext: string): ParsedKind | null {
   const lower = ext.toLowerCase();
   if (lower === 'pdf') return 'pdf';
   if (lower === 'docx') return 'docx';
+  if (SPREADSHEET_EXTENSIONS.has(lower)) return 'spreadsheet';
+  if (PRESENTATION_EXTENSIONS.has(lower)) return 'presentation';
+  if (DATABASE_EXTENSIONS.has(lower)) return 'database';
   if (TEXT_EXTENSIONS.has(lower)) return 'text';
   return null;
 }
@@ -104,7 +117,125 @@ async function extractDocx(data: ArrayBuffer): Promise<string> {
   return result.value;
 }
 
-/** Extract readable UTF-8 text from a supported note, PDF or DOCX payload. */
+async function extractSpreadsheet(data: ArrayBuffer): Promise<string> {
+  const xlsxModule = await import('xlsx');
+  const XLSX = ((xlsxModule as unknown as { default?: typeof import('xlsx') }).default ??
+    (xlsxModule as unknown as typeof import('xlsx')));
+  const workbook = XLSX.read(new Uint8Array(data), { type: 'array', cellDates: true });
+  const parts: string[] = [];
+  for (const sheetName of workbook.SheetNames) {
+    const sheet = workbook.Sheets[sheetName];
+    if (!sheet) continue;
+    const csv = XLSX.utils.sheet_to_csv(sheet, { blankrows: false }).trim();
+    if (csv) parts.push(`## Sheet: ${sheetName}\n${csv}`);
+    if (parts.join('\n\n').length > MAX_DOC_CHARS * 2) break;
+  }
+  return parts.join('\n\n');
+}
+
+function pptParagraphs(xml: string): string[] {
+  try {
+    const parsed = new DOMParser().parseFromString(xml, 'application/xml');
+    if (parsed.getElementsByTagName('parsererror').length > 0) return [];
+    return Array.from(parsed.getElementsByTagName('a:p'))
+      .map((paragraph) =>
+        Array.from(paragraph.getElementsByTagName('a:t'))
+          .map((node) => node.textContent ?? '')
+          .join('')
+          .trim(),
+      )
+      .filter(Boolean);
+  } catch {
+    return [];
+  }
+}
+
+async function extractPresentation(data: ArrayBuffer): Promise<string> {
+  const jszipModule = await import('jszip');
+  const JSZip = ((jszipModule as unknown as { default?: typeof import('jszip') }).default ??
+    (jszipModule as unknown as typeof import('jszip')));
+  const zip = await JSZip.loadAsync(data);
+  const slidePaths = Object.keys(zip.files)
+    .filter((path) => /^ppt\/slides\/slide\d+\.xml$/.test(path))
+    .sort((a, b) => Number(a.match(/(\d+)\.xml$/)?.[1] ?? 0) - Number(b.match(/(\d+)\.xml$/)?.[1] ?? 0));
+  const parts: string[] = [];
+  for (const path of slidePaths) {
+    const file = zip.file(path);
+    if (!file) continue;
+    const paragraphs = pptParagraphs(await file.async('string'));
+    if (paragraphs.length > 0) {
+      const number = path.match(/(\d+)\.xml$/)?.[1] ?? String(parts.length + 1);
+      parts.push(`## Slide ${number}\n${paragraphs.join('\n')}`);
+    }
+    if (parts.join('\n\n').length > MAX_DOC_CHARS * 2) break;
+  }
+  return parts.join('\n\n');
+}
+
+interface SqlJsExecResult {
+  columns: string[];
+  values: Array<Array<unknown>>;
+}
+interface SqlJsDatabase {
+  exec: (sql: string) => SqlJsExecResult[];
+  close: () => void;
+}
+interface SqlJsStatic {
+  Database: new (data?: Uint8Array) => SqlJsDatabase;
+}
+type SqlJsInit = (config?: { locateFile?: (file: string) => string }) => Promise<SqlJsStatic>;
+
+async function extractDatabase(data: ArrayBuffer): Promise<string> {
+  const sqlModule = await import('sql.js');
+  const initSqlJs = ((sqlModule as unknown as { default?: SqlJsInit }).default ??
+    (sqlModule as unknown as SqlJsInit));
+  const wasmUrl = (await import('sql.js/dist/sql-wasm.wasm?url')).default;
+  const SQL = await initSqlJs({ locateFile: () => wasmUrl });
+  const db = new SQL.Database(new Uint8Array(data));
+  try {
+    const schema = db.exec(
+      "SELECT type, name, sql FROM sqlite_master WHERE type IN ('table','view') AND name NOT LIKE 'sqlite_%' ORDER BY name",
+    );
+    const parts: string[] = [];
+    for (const row of schema[0]?.values ?? []) {
+      const type = String(row[0] ?? 'table');
+      const name = String(row[1] ?? '');
+      const createSql = row[2] == null ? '' : String(row[2]);
+      if (!name) continue;
+      const header = `## ${type === 'view' ? 'View' : 'Table'}: ${name}`;
+      const escaped = name.replace(/"/g, '""');
+      let dataText = '';
+      try {
+        const result = db.exec(`SELECT * FROM "${escaped}" LIMIT 100`);
+        const set = result[0];
+        if (set && set.columns.length > 0) {
+          const lines = [set.columns.join(' | ')];
+          for (const values of set.values) {
+            lines.push(
+              values
+                .map((value) => {
+                  if (value == null) return '';
+                  if (value instanceof Uint8Array) return `[binary ${value.byteLength} bytes]`;
+                  return String(value).replace(/\s+/g, ' ');
+                })
+                .join(' | '),
+            );
+          }
+          dataText = lines.join('\n');
+        }
+      } catch {
+        dataText = '(could not read rows)';
+      }
+      parts.push([header, createSql.trim(), dataText].filter(Boolean).join('\n'));
+      if (parts.join('\n\n').length > MAX_DOC_CHARS * 2) break;
+    }
+    return parts.join('\n\n');
+  } finally {
+    db.close();
+  }
+}
+
+/** Extract readable UTF-8 text from a supported note, PDF, DOCX, spreadsheet, presentation or database payload. */
 export async function extractTextFromFile(_name: string, ext: string, data: ArrayBuffer): Promise<string> {
   const kind = kindForExtension(ext);
   if (!kind) throw new Error(`Unsupported file type: .${ext || '?'}`);
@@ -114,6 +245,12 @@ export async function extractTextFromFile(_name: string, ext: string, data: Arra
     raw = await extractPdf(data);
   } else if (kind === 'docx') {
     raw = await extractDocx(data);
+  } else if (kind === 'spreadsheet') {
+    raw = await extractSpreadsheet(data);
+  } else if (kind === 'presentation') {
+    raw = await extractPresentation(data);
+  } else if (kind === 'database') {
+    raw = await extractDatabase(data);
   } else {
     const decoded = decodeText(data);
     raw = ext === 'html' || ext === 'htm' ? stripHtml(decoded) : decoded;

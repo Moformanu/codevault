@@ -11,7 +11,7 @@ Built with React, TypeScript, Vite, Tailwind CSS, Framer Motion, Dexie (IndexedD
 - **A real question bank, not filler.** 468 curated questions: 36 per domain and 117 per difficulty tier. Every question has four options, one verified answer and a concise explanation.
 - **Built to be played.** Quick Play, Timed Rush, Endless Survival, Daily Challenge, Review Mistakes, From My Notes, category runs, difficulty tiers and a custom mix builder.
 - **Progress that respects your time.** XP with combo bonuses, level titles, daily and answer streaks, a two-correct review queue, per-domain mastery and a local statistics dashboard.
-- **Your notes become questions.** Scan a folder of Markdown, text, code notes, PDF or DOCX. Generate questions with any OpenAI-compatible LLM, or use the built-in offline extractor with zero setup.
+- **Your notes become questions.** Scan a folder of Markdown, text, code notes, PDF, DOCX, Excel, PowerPoint or SQLite databases. Generate questions with any OpenAI-compatible LLM, or use the built-in offline extractor with zero setup.
 - **Yours to edit.** Browse, search and filter the entire bank. Edit any question, add your own, delete custom questions and restore the built-in bank at any time.
 - **Offline-first.** All data lives in IndexedDB on your device. The app works offline after the first load.
 - **Glassmorphism, with restraint.** A dark, atmospheric interface with glass panels, subtle gradients, responsive layouts, keyboard shortcuts and reduced-motion support.
@@ -60,7 +60,7 @@ Expected output: 13 categories × 36 questions, 117 questions per difficulty, an
 
 1. Open **Notes Studio** in the sidebar.
 2. Choose **Scan folder** (Chromium browsers) or **Pick files** (any browser).
-3. Supported inputs: Markdown, plain text, reStructuredText, HTML, CSS, JS/TS, JSON, C/C++/C#/Java/Kotlin, Python, Go, Rust, SQL, shell, YAML/TOML/INI, CSV, Vue/Svelte and more — plus **PDF** and **DOCX**.
+3. Supported inputs: Markdown, plain text, reStructuredText, HTML, CSS, JS/TS, JSON, C/C++/C#/Java/Kotlin, Python, Go, Rust, SQL, shell, YAML/TOML/INI, CSV, Vue/Svelte and more — plus **PDF**, **DOCX**, **Excel** (`.xlsx`, `.xls`, `.xlsm`, `.xlsb`, `.ods`), **PowerPoint** (`.pptx`) and **SQLite databases** (`.sqlite`, `.sqlite3`, `.db`).
 4. Pick a document, choose how many questions to generate, a difficulty and a category, then press **Generate**.
 5. Generated questions join the bank under **From My Notes** and can be edited like any other question.
 
@@ -70,11 +70,11 @@ Expected output: 13 categories × 36 questions, 117 questions per difficulty, an
 | --- | --- | --- |
 | **LLM (OpenAI-compatible)** | Base URL + model (+ optional key) in Settings | Nuanced, exam-style questions from real notes |
 | **Offline extractor** | None | Instant, private, fully offline extraction of definitions and cloze questions |
-| **Auto** | — | Uses the LLM when configured, otherwise falls back to the offline extractor |
+| **Auto** | — | Uses the LLM when configured and reachable; automatically falls back to the offline extractor |
 
 Step-by-step provider setup: [docs/LLM_SETUP.md](docs/LLM_SETUP.md).
 
-**Scanning limits:** up to 300 supported files per scan, 2 MB per file, 400 PDF pages per document, 200,000 extracted characters per document. Hidden files, symlinks and dependency/build folders (`node_modules`, `.git`, `dist`, `.venv`, etc.) are skipped.
+**Scanning limits:** up to 300 supported files per scan, 5 MB per file, 400 PDF pages per document, 200,000 extracted characters per document, 100 rows per database table. Hidden files, symlinks and dependency/build folders (`node_modules`, `.git`, `dist`, `.venv`, etc.) are skipped.
 
 **Privacy:** files are read and parsed on this device. Nothing leaves your machine unless you explicitly choose the LLM engine — then only a trimmed excerpt (up to ~9,000 characters) of the selected document is sent to the endpoint you configured.
 
@@ -168,7 +168,7 @@ codevault/
 │   │   ├── fileScanner.ts       # File System Access API / file input
 │   │   ├── llm.ts               # OpenAI-compatible client + offline extractor
 │   │   ├── notes.ts             # Persist sources, docs, generated questions
-│   │   ├── parsers.ts           # Text, HTML, PDF, DOCX extraction
+│   │   ├── parsers.ts           # Text, HTML, PDF, DOCX, XLSX, PPTX, SQLite extraction
 │   │   ├── progress.ts          # Atomic answer recording, export, reset
 │   │   ├── quizBuilder.ts       # All session modes and option shuffling
 │   │   ├── scoring.ts           # XP, levels, mastery, streaks, activity
@@ -208,7 +208,7 @@ codevault/
 
 ## Tech stack
 
-React 18 · TypeScript 5.4 · Vite 4 · Tailwind CSS 3 · Framer Motion 10 · Dexie 4 · Zustand 4 · React Router 6 · lucide-react · pdfjs-dist · mammoth.
+React 18 · TypeScript 5.4 · Vite 4 · Tailwind CSS 3 · Framer Motion 10 · Dexie 4 · Zustand 4 · React Router 6 · lucide-react · pdfjs-dist · mammoth · xlsx · jszip · sql.js.
 
 ---
 

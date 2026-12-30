@@ -162,7 +162,7 @@ The engine selector in Notes Studio supports **Auto** (LLM if configured, otherw
 
 | Symptom | Likely cause | Fix |
 | --- | --- | --- |
-| Test connection fails with `Failed to fetch` | Server not running, wrong port, or CORS blocked | Start the server; allow the CodeVault origin (`OLLAMA_ORIGINS`, LM Studio CORS) |
+| Test connection fails with `Failed to fetch` | Server not running, wrong port, CORS blocked, or the app is on HTTPS and the endpoint is `http://localhost` (mixed content) | Start the server; allow the CodeVault origin (`OLLAMA_ORIGINS`, LM Studio CORS). From an HTTPS deployment, use an HTTPS endpoint or the offline extractor |
 | Test passes but generation returns 404 | Base URL missing `/v1`, or wrong path | Use the API root ending in `/v1`; CodeVault appends `/chat/completions` |
 | `The LLM endpoint returned 401/403` | Missing or invalid API key | Paste the key in Settings and save |
 | `The LLM endpoint returned 404` mentioning model | Model id/tag does not exist | Copy the exact id from the Test connection model list or `ollama list` |

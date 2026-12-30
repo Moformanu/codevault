@@ -10,9 +10,9 @@ export interface LLMConfig {
 }
 
 export const DEFAULT_LLM_CONFIG: LLMConfig = {
-  baseUrl: import.meta.env.VITE_DEFAULT_LLM_BASE_URL || 'http://localhost:11434/v1',
+  baseUrl: import.meta.env.VITE_DEFAULT_LLM_BASE_URL || '',
   apiKey: '',
-  model: import.meta.env.VITE_DEFAULT_LLM_MODEL || 'llama3.1:8b',
+  model: import.meta.env.VITE_DEFAULT_LLM_MODEL || '',
   temperature: 0.2,
 };
 
@@ -311,7 +311,7 @@ export async function generateWithLLM(input: GenerationInput): Promise<Generated
     if (input.signal?.aborted) throw new LLMError('Generation was cancelled.');
     const message = error instanceof Error ? error.message : String(error);
     throw new LLMError(
-      `Could not reach the LLM endpoint. Check the base URL, that the model is running, and CORS settings. (${message})`,
+      `Could not reach the LLM endpoint. Check the base URL, that the model is running, and CORS settings. If this app is served over HTTPS, a local http://localhost endpoint is blocked by the browser — switch to the Offline extractor or use an HTTPS endpoint. (${message})`,
     );
   }
 

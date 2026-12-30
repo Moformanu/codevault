@@ -45,6 +45,8 @@ type EngineChoice = 'auto' | GenerationEngine;
 interface RunResult {
   added: number;
   error: string | null;
+  engine?: GenerationEngine;
+  fallback?: boolean;
 }
 
 export function NotesPage() {
@@ -125,7 +127,7 @@ export function NotesPage() {
       pushToast(
         {
           title: 'Nothing new to index',
-          message: errors[0] ?? 'No supported note files were found. Try Markdown, text, PDF, DOCX or code notes.',
+          message: errors[0] ?? 'No supported note files were found. Try Markdown, text, PDF, DOCX, XLSX, PPTX, SQLite or code notes.',
           variant: 'info',
         },
         5200,
@@ -179,34 +181,58 @@ export function NotesPage() {
 
   const runGeneration = async (doc: NoteDoc, signal?: AbortSignal): Promise<RunResult> => {
     const engine = activeEngine;
+    const request = {
+      text: doc.text,
+      fileName: doc.name,
+      count: genCount,
+      difficulty: genDifficulty,
+      category: genCategory,
+      config: settings.llm,
+      signal,
+    };
     if (engine === 'llm' && !llmReady) {
       return { added: 0, error: 'No LLM endpoint is configured. Add one in Settings or switch to the Offline extractor.' };
     }
+
+    let usedEngine = engine;
+    let generated: Awaited<ReturnType<typeof generateQuestionsFromDoc>> = [];
     try {
-      const generated = await generateQuestionsFromDoc({
-        text: doc.text,
-        fileName: doc.name,
-        count: genCount,
-        difficulty: genDifficulty,
-        category: genCategory,
-        config: settings.llm,
-        engine,
-        signal,
-      });
-      if (generated.length === 0) {
-        return {
-          added: 0,
-          error:
-            engine === 'local'
-              ? 'The offline extractor could not find enough definition-like sentences in this document. Try a configured LLM for deeper notes.'
-              : 'No usable questions were produced for this document.',
-        };
-      }
-      const rows = await addGeneratedQuestions(doc, generated, engine);
-      if (rows.length === 0) return { added: 0, error: null };
-      return { added: rows.length, error: null };
+      generated = await generateQuestionsFromDoc({ ...request, engine });
     } catch (error) {
-      return { added: 0, error: error instanceof Error ? error.message : 'Generation failed.' };
+      const message = error instanceof Error ? error.message : 'Generation failed.';
+      if (engine === 'llm' && engineChoice === 'auto' && !signal?.aborted) {
+        try {
+          generated = await generateQuestionsFromDoc({ ...request, engine: 'local' });
+          usedEngine = 'local';
+        } catch {
+          return { added: 0, error: message };
+        }
+        if (generated.length === 0) {
+          return {
+            added: 0,
+            error: `${message} The offline fallback found no usable questions in this document either.`,
+          };
+        }
+      } else {
+        return { added: 0, error: message };
+      }
+    }
+
+    if (generated.length === 0) {
+      return {
+        added: 0,
+        error:
+          usedEngine === 'local'
+            ? 'The offline extractor could not find enough definition-like sentences in this document. Try a configured LLM for deeper notes.'
+            : 'No usable questions were produced for this document.',
+      };
+    }
+    try {
+      const rows = await addGeneratedQuestions(doc, generated, usedEngine);
+      if (rows.length === 0) return { added: 0, error: null, engine: usedEngine, fallback: usedEngine !== engine };
+      return { added: rows.length, error: null, engine: usedEngine, fallback: usedEngine !== engine };
+    } catch (error) {
+      return { added: 0, error: error instanceof Error ? error.message : 'Could not save generated questions.' };
     }
   };
 
@@ -225,7 +251,17 @@ export function NotesPage() {
     } else if (result.added === 0) {
       pushToast({ title: 'Already in your bank', message: 'Every generated question from this note already exists. Try another note or raise the count.', variant: 'info' }, 5200);
     } else {
-      pushToast({ title: `${result.added} question${result.added === 1 ? '' : 's'} added`, message: `Distilled from ${doc.name} using the ${activeEngine === 'llm' ? 'LLM' : 'offline extractor'}.`, variant: 'success' }, 4800);
+      const engineLabel = result.engine === 'llm' ? 'LLM' : 'offline extractor';
+      pushToast(
+        {
+          title: `${result.added} question${result.added === 1 ? '' : 's'} added`,
+          message: result.fallback
+            ? `The LLM endpoint was unreachable, so ${doc.name} was distilled with the offline extractor instead.`
+            : `Distilled from ${doc.name} using the ${engineLabel}.`,
+          variant: 'success',
+        },
+        5200,
+      );
     }
     setGeneratingDocId(null);
   };
@@ -298,7 +334,7 @@ export function NotesPage() {
       <PageHeader
         eyebrow="Notes Studio"
         title="Turn your notes into questions."
-        description="Scan a folder of study notes, docs or code locally. Then distill multiple-choice questions with an LLM or a fully offline extractor."
+        description="Scan notes, PDFs, Office files, SQLite databases or code locally. Then distill multiple-choice questions with an LLM or a fully offline extractor."
         actions={
           <>
             <button type="button" className="btn-primary" onClick={handleScanFolder} disabled={busy}>
@@ -474,7 +510,7 @@ export function NotesPage() {
               <h2 className="mt-1 text-lg font-bold text-slate-50">Three steps to a personal question bank</h2>
               <div className="mt-5 space-y-3">
                 {[
-                  { step: '01', title: 'Scan your notes', body: 'Choose a folder or files: Markdown, text, code notes, PDF and DOCX. Up to 300 files, 2 MB each. Dependency folders and hidden files are skipped.' },
+                  { step: '01', title: 'Scan your notes', body: 'Choose a folder or files: Markdown, text, code notes, PDF, DOCX, Excel, PowerPoint or SQLite databases. Up to 300 files, 5 MB each. Dependency folders and hidden files are skipped.' },
                   { step: '02', title: 'Generate questions', body: 'Pick a document and press Generate. Use an OpenAI-compatible LLM for nuanced questions, or the offline extractor with no setup at all.' },
                   { step: '03', title: 'Quiz yourself', body: 'Every generated question joins your bank under “From My Notes”, with source attribution and editable answers.' },
                 ].map((item) => (

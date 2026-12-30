@@ -7,7 +7,7 @@ import {
   type ParsedKind,
 } from './parsers';
 
-export const MAX_FILE_BYTES = 2 * 1024 * 1024; // 2 MB per file
+export const MAX_FILE_BYTES = 5 * 1024 * 1024; // 5 MB per file
 export const MAX_FILES_PER_SCAN = 300;
 
 const SKIP_DIRECTORIES = new Set([
