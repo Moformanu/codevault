@@ -14,6 +14,7 @@ import { testingQuestions } from './testing';
 import { gitToolingQuestions } from './gitTooling';
 import { designPatternsQuestions } from './designPatterns';
 import { FORGE_BONUS_BY_CATEGORY } from './forgeBonus';
+import { HND_PAST_QUESTIONS_BY_CATEGORY } from './hndPastQuestions';
 
 const RAW_BY_CATEGORY: Record<CategoryId, SeedQuestion[]> = {
   'computer-fundamentals': computerFundamentalsQuestions,
@@ -32,7 +33,7 @@ const RAW_BY_CATEGORY: Record<CategoryId, SeedQuestion[]> = {
 };
 
 /** Bump when seed content changes so the database can re-sync the built-in bank. */
-export const SEED_VERSION = 2;
+export const SEED_VERSION = 3;
 
 function hashString(value: string): number {
   let hash = 2166136261;
@@ -111,8 +112,25 @@ export const BONUS_QUESTIONS: Question[] = CATEGORIES.flatMap((category) =>
   }),
 );
 
-/** Full built-in bank: the original 468 core questions plus 524 merged bonus questions. */
-export const SEED_QUESTIONS: Question[] = [...CORE_SEED_QUESTIONS, ...BONUS_QUESTIONS];
+/** Curated MCQs transcribed and answer-verified from HND past-question papers. */
+export const HND_QUESTIONS: Question[] = CATEGORIES.flatMap((category) =>
+  (HND_PAST_QUESTIONS_BY_CATEGORY[category.id] ?? []).map((raw) => {
+    const id = `seed-hnd-${category.id}-${hashString(raw.prompt.trim().toLowerCase()).toString(36)}`;
+    const question = shuffleSeed(raw, hashString(id));
+    return {
+      ...question,
+      id,
+      category: category.id,
+      source: 'seed' as const,
+      createdAt: 0,
+      timesSeen: 0,
+      timesCorrect: 0,
+    };
+  }),
+);
+
+/** Full built-in bank: 468 core + 524 merged bonus + verified HND past questions. */
+export const SEED_QUESTIONS: Question[] = [...CORE_SEED_QUESTIONS, ...BONUS_QUESTIONS, ...HND_QUESTIONS];
 
 export const SEED_BY_ID: Record<string, Question> = Object.fromEntries(
   SEED_QUESTIONS.map((question) => [question.id, question]),

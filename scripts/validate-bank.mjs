@@ -81,14 +81,16 @@ for (const difficulty of difficulties) {
     errors.push(`difficulty ${difficulty}: expected at least ${minPerDifficulty} questions, found ${difficultyCounts[difficulty] || 0}`);
   }
 }
-const coreCount = SEED_QUESTIONS.filter((q) => !q.id.startsWith('seed-bonus-')).length;
-const bonusCount = SEED_QUESTIONS.length - coreCount;
+const coreCount = SEED_QUESTIONS.filter((q) => !q.id.startsWith('seed-bonus-') && !q.id.startsWith('seed-hnd-')).length;
+const bonusCount = SEED_QUESTIONS.filter((q) => q.id.startsWith('seed-bonus-')).length;
+const hndCount = SEED_QUESTIONS.filter((q) => q.id.startsWith('seed-hnd-')).length;
 if (coreCount !== 468) errors.push(`expected 468 core questions, found ${coreCount}`);
 if (bonusCount < 500) errors.push(`expected at least 500 merged bonus questions, found ${bonusCount}`);
+if (hndCount < 20) errors.push(`expected at least 20 verified HND past questions, found ${hndCount}`);
 
 console.log('CodeVault question bank validation');
 console.log('──────────────────────────────────');
-console.log(`Total questions : ${SEED_QUESTIONS.length} (${coreCount} core + ${bonusCount} merged)`);
+console.log(`Total questions : ${SEED_QUESTIONS.length} (${coreCount} core + ${bonusCount} merged + ${hndCount} HND past)`);
 console.log(`Categories      : ${Object.keys(categoryCounts).length}`);
 console.log('Per category    :', categoryCounts);
 console.log('Per difficulty  :', difficultyCounts);
