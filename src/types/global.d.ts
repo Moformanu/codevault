@@ -25,3 +25,20 @@ declare module 'sql.js' {
   const initSqlJs: (config?: { locateFile?: (file: string) => string }) => Promise<SqlJsStatic>;
   export default initSqlJs;
 }
+
+interface CodeVaultDesktopBridge {
+  selectFolders: () => Promise<Array<{ name: string; path: string }>>;
+  readFolder: (folderPath: string) => Promise<Array<{
+    name: string;
+    relativePath: string;
+    fullPath: string;
+    size: number;
+    lastModified: number;
+  }>>;
+  readFile: (fullPath: string) => Promise<{ base64: string }>;
+  platform: string;
+}
+
+interface Window {
+  codevaultDesktop?: CodeVaultDesktopBridge;
+}

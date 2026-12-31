@@ -1,6 +1,6 @@
 # CodeVault — Software Engineering Trivia Master
 
-A premium, local-first trivia app for software engineers. **468 hand-authored questions**, **13 engineering domains**, four difficulty tiers, eight quiz modes, XP and levels, streaks, mistake review, statistics, achievements, and a Notes Studio that turns your own notes into quiz questions.
+A premium, local-first trivia app for software engineers. **992 hand-authored questions**, **13 engineering domains**, four difficulty tiers, nine quiz modes, XP and levels, streaks, mistake review, statistics, achievements, and a Notes Studio that turns your own notes into quiz questions.
 
 Built with React, TypeScript, Vite, Tailwind CSS, Framer Motion, Dexie (IndexedDB) and Zustand. No desktop runtime, no account, no backend, no telemetry.
 
@@ -8,7 +8,7 @@ Built with React, TypeScript, Vite, Tailwind CSS, Framer Motion, Dexie (IndexedD
 
 ## Why CodeVault
 
-- **A real question bank, not filler.** 468 curated questions: 36 per domain and 117 per difficulty tier. Every question has four options, one verified answer and a concise explanation.
+- **A real question bank, not filler.** 992 curated questions across 13 domains (468 core + 524 merged bonus), balanced across four difficulty tiers. Every question has four options, one verified answer and a concise explanation.
 - **Built to be played.** Quick Play, Timed Rush, Endless Survival, Daily Challenge, Review Mistakes, From My Notes, category runs, difficulty tiers and a custom mix builder.
 - **Progress that respects your time.** XP with combo bonuses, level titles, daily and answer streaks, a two-correct review queue, per-domain mastery and a local statistics dashboard.
 - **Your notes become questions.** Scan a folder of Markdown, text, code notes, PDF, DOCX, Excel, PowerPoint or SQLite databases. Generate questions with any OpenAI-compatible LLM, or use the built-in offline extractor with zero setup.
@@ -35,7 +35,7 @@ npm run dev
 
 > **Lean install:** this is a browser-only build. There is no desktop runtime or native binary download — `npm install` only fetches the browser dependencies. If it stalls, try `npm install --verbose` or a registry mirror.
 
-Open <http://127.0.0.1:5173>. On first launch CodeVault seeds the 468-question bank into IndexedDB automatically.
+Open <http://127.0.0.1:5173>. On first launch CodeVault seeds the 992-question bank into IndexedDB automatically.
 
 ### Production build
 
@@ -52,7 +52,7 @@ The production build is written to `dist/` and uses relative asset paths, so it 
 npm run validate:bank
 ```
 
-Expected output: 13 categories × 36 questions, 117 questions per difficulty, and a structurally valid bank.
+Expected output: 992 questions across 13 categories (at least 36 per category and 117 per difficulty), and a structurally valid bank.
 
 ---
 
@@ -116,8 +116,8 @@ Keyboard shortcuts during a quiz: **1–4** to answer, **Enter** to continue.
 ## Question bank
 
 ```
-13 domains × 36 questions = 468 built-in questions
-117 beginner · 117 intermediate · 117 advanced · 117 expert
+13 domains · 992 built-in questions (468 core + 524 merged bonus)
+300 beginner · 330 intermediate · 230 advanced · 132 expert
 ```
 
 Domains: Computer Fundamentals, Computer Networking, Information Systems, C Programming, Web Programming, Databases & SQL, Software Engineering, System Design, DevOps & Cloud, Security, Testing & QA, Git & Tooling, Design Patterns.
@@ -143,7 +143,7 @@ More detail, including validation rules and how to add questions: [docs/QUESTION
 - **Storage:** IndexedDB database `codevault-trivia` via Dexie. No server, no account, no analytics.
 - **Tables:** questions, attempts, review items, category stats, daily activity, progress, settings, note sources, note documents, achievements.
 - **LLM key:** stored in local IndexedDB settings and sent only to the endpoint you configure. For public deployments, proxy through your own backend rather than shipping keys to browsers.
-- **Backup:** Settings → **Export backup (JSON)** exports progress, stats, achievements, custom questions and note source metadata.
+- **Backup:** Settings → **Export backup (JSON)** exports progress, attempts, stats, achievements, review cards, custom questions, note sources and note documents. **Import backup (JSON)** restores that snapshot on this or another device.
 - **Reset controls:** reset progress, restore the built-in bank, or clear note data and custom questions independently.
 
 ---
@@ -155,21 +155,22 @@ codevault/
 ├── public/
 │   └── favicon.svg
 ├── scripts/
-│   └── validate-bank.mjs        # Structural validation of the 468-question bank
+│   └── validate-bank.mjs        # Structural validation of the 992-question bank
+├── desktop/                     # Optional Electron shell (native folder access)
 ├── src/
 │   ├── components/              # Layout, sidebar, modal, toasts, progress, icons
 │   ├── data/
-│   │   ├── bank/                # 13 category files + types + seed assembly
+│   │   ├── bank/                # 13 category files + bonus merge + types + seed assembly
 │   │   ├── categories.ts        # Domain metadata and accent colors
 │   │   └── db.ts                # Dexie schema, seeding, restore/clear helpers
 │   ├── hooks/                   # useAppSettings, useProgress, useLaunchQuiz
 │   ├── lib/
 │   │   ├── achievements.ts      # 12 achievement definitions
-│   │   ├── fileScanner.ts       # File System Access API / file input
+│   │   ├── fileScanner.ts       # Electron IPC / persisted FSA handles / file input
 │   │   ├── llm.ts               # OpenAI-compatible client + offline extractor
 │   │   ├── notes.ts             # Persist sources, docs, generated questions
 │   │   ├── parsers.ts           # Text, HTML, PDF, DOCX, XLSX, PPTX, SQLite extraction
-│   │   ├── progress.ts          # Atomic answer recording, export, reset
+│   │   ├── progress.ts          # Atomic answer recording, backup export/import, reset
 │   │   ├── quizBuilder.ts       # All session modes and option shuffling
 │   │   ├── scoring.ts           # XP, levels, mastery, streaks, activity
 │   │   ├── settings.ts          # Local settings persistence
@@ -203,6 +204,22 @@ codevault/
 | `npm run build` | Type-check and build to `dist/` |
 | `npm run preview` | Preview the production build on `127.0.0.1:4173` |
 | `npm run validate:bank` | Validate counts, options, answers, explanations, answer spread |
+| `npm run desktop:install` | Install Electron dependencies in `desktop/` |
+| `npm run dev:desktop` | Run the Electron shell against the Vite dev server |
+| `npm run build:desktop` | Build the web app and package the desktop installer |
+
+### Optional desktop app
+
+The `desktop/` folder contains an isolated Electron shell (`desktop/package.json`), so the regular web install stays lean. Native folder access via `dialog.showOpenDialog` and IPC lets Notes Studio read study folders without browser permission prompts.
+
+```bash
+npm install && npm run build
+npm run desktop:install
+npm run dev:desktop       # with `npm run dev` running in another terminal
+npm run build:desktop     # produces desktop/release installer
+```
+
+In the browser, Chromium's File System Access API remembers granted folder handles in IndexedDB for one-click rescans; other browsers fall back to `<input webkitdirectory>`.
 
 ---
 

@@ -13,6 +13,7 @@ import { securityQuestions } from './security';
 import { testingQuestions } from './testing';
 import { gitToolingQuestions } from './gitTooling';
 import { designPatternsQuestions } from './designPatterns';
+import { FORGE_BONUS_BY_CATEGORY } from './forgeBonus';
 
 const RAW_BY_CATEGORY: Record<CategoryId, SeedQuestion[]> = {
   'computer-fundamentals': computerFundamentalsQuestions,
@@ -31,7 +32,7 @@ const RAW_BY_CATEGORY: Record<CategoryId, SeedQuestion[]> = {
 };
 
 /** Bump when seed content changes so the database can re-sync the built-in bank. */
-export const SEED_VERSION = 1;
+export const SEED_VERSION = 2;
 
 function hashString(value: string): number {
   let hash = 2166136261;
@@ -74,7 +75,7 @@ function shuffleSeed(question: SeedQuestion, seed: number): SeedQuestion {
   };
 }
 
-export const SEED_QUESTIONS: Question[] = CATEGORIES.flatMap((category) =>
+export const CORE_SEED_QUESTIONS: Question[] = CATEGORIES.flatMap((category) =>
   RAW_BY_CATEGORY[category.id].map((raw, index) => {
     const id = `seed-${category.id}-${String(index + 1).padStart(3, '0')}`;
     const question = shuffleSeed(raw, hashString(id));
@@ -89,6 +90,29 @@ export const SEED_QUESTIONS: Question[] = CATEGORIES.flatMap((category) =>
     };
   }),
 );
+
+/**
+ * Additional curated questions are keyed by a hash of category + prompt, so
+ * appending questions never renumbers existing IDs or invalidates saved attempts.
+ */
+export const BONUS_QUESTIONS: Question[] = CATEGORIES.flatMap((category) =>
+  (FORGE_BONUS_BY_CATEGORY[category.id] ?? []).map((raw) => {
+    const id = `seed-bonus-${category.id}-${hashString(raw.prompt.trim().toLowerCase()).toString(36)}`;
+    const question = shuffleSeed(raw, hashString(id));
+    return {
+      ...question,
+      id,
+      category: category.id,
+      source: 'seed' as const,
+      createdAt: 0,
+      timesSeen: 0,
+      timesCorrect: 0,
+    };
+  }),
+);
+
+/** Full built-in bank: the original 468 core questions plus 524 merged bonus questions. */
+export const SEED_QUESTIONS: Question[] = [...CORE_SEED_QUESTIONS, ...BONUS_QUESTIONS];
 
 export const SEED_BY_ID: Record<string, Question> = Object.fromEntries(
   SEED_QUESTIONS.map((question) => [question.id, question]),

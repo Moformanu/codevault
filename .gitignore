@@ -7,3 +7,5 @@ release
 .DS_Store
 temp
 coverage
+desktop/node_modules
+desktop/release

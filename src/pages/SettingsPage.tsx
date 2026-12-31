@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
   AlertTriangle,
@@ -13,13 +13,15 @@ import {
   Server,
   Sparkles,
   Trash2,
+  Upload,
   Volume2,
   VolumeX,
   Wand2,
 } from 'lucide-react';
+import { SEED_QUESTIONS } from '../data/bank';
 import { clearGeneratedData, db, restoreSeedBank } from '../data/db';
 import { useAppSettings } from '../hooks/useAppSettings';
-import { exportBackup, resetProgress } from '../lib/progress';
+import { exportBackup, importBackup, resetProgress } from '../lib/progress';
 import { saveSettings, type AppSettings } from '../lib/settings';
 import { testLLMConnection, type ConnectionTestResult } from '../lib/llm';
 import { cn, dateKey, formatNumber } from '../lib/utils';
@@ -72,6 +74,7 @@ export function SettingsPage() {
   const [testResult, setTestResult] = useState<ConnectionTestResult | null>(null);
   const [confirmKind, setConfirmKind] = useState<ConfirmKind>(null);
   const [confirmLoading, setConfirmLoading] = useState(false);
+  const backupInputRef = useRef<HTMLInputElement>(null);
 
   const questionCount = useLiveQuery(() => db.questions.count(), [], 0);
   const noteSourceCount = useLiveQuery(() => db.noteSources.count(), [], 0);
@@ -129,9 +132,19 @@ export function SettingsPage() {
       link.click();
       link.remove();
       URL.revokeObjectURL(url);
-      pushToast({ title: 'Backup downloaded', message: 'Progress, stats, custom questions and note sources were exported as JSON.', variant: 'success' });
+      pushToast({ title: 'Backup downloaded', message: 'Progress, attempts, custom questions, note sources and documents were exported as JSON.', variant: 'success' });
     } catch (error) {
       pushToast({ title: 'Export failed', message: error instanceof Error ? error.message : 'Unknown error', variant: 'error' });
+    }
+  };
+
+  const handleImport = async (file: File | undefined) => {
+    if (!file) return;
+    try {
+      await importBackup(await file.text());
+      pushToast({ title: 'Backup restored', message: 'Your progress, stats, custom questions and notes were imported.', variant: 'success' });
+    } catch (error) {
+      pushToast({ title: 'Import failed', message: error instanceof Error ? error.message : 'Unknown error', variant: 'error' });
     }
   };
 
@@ -143,7 +156,7 @@ export function SettingsPage() {
     },
     restore: {
       title: 'Restore the built-in bank?',
-      message: 'All 468 built-in questions return to their authored wording and answers. Your edits to built-in questions are overwritten; custom and note-generated questions are untouched.',
+      message: `All ${formatNumber(SEED_QUESTIONS.length)} built-in questions return to their authored wording and answers. Your edits to built-in questions are overwritten; custom and note-generated questions are untouched.`,
       label: 'Restore built-in bank',
     },
     clear: {
@@ -162,7 +175,7 @@ export function SettingsPage() {
         pushToast({ title: 'Progress reset', message: 'A clean slate — your bank and notes are still here.', variant: 'success' });
       } else if (confirmKind === 'restore') {
         await restoreSeedBank();
-        pushToast({ title: 'Built-in bank restored', message: 'All 468 authored questions are back to their original state.', variant: 'success' });
+        pushToast({ title: 'Built-in bank restored', message: `All ${formatNumber(SEED_QUESTIONS.length)} authored questions are back to their original state.`, variant: 'success' });
       } else if (confirmKind === 'clear') {
         await clearGeneratedData();
         pushToast({ title: 'Note data cleared', message: 'Sources, documents, generated and manual questions were removed.', variant: 'success' });
@@ -364,6 +377,11 @@ export function SettingsPage() {
           </div>
           <div className="mt-5 flex flex-wrap gap-3">
             <button type="button" className="btn-secondary" onClick={() => void handleExport()}><Download className="h-4 w-4" aria-hidden="true" /> Export backup (JSON)</button>
+            <button type="button" className="btn-secondary" onClick={() => backupInputRef.current?.click()}><Upload className="h-4 w-4" aria-hidden="true" /> Import backup (JSON)</button>
+            <input ref={backupInputRef} type="file" accept="application/json,.json" className="hidden" onChange={(event) => {
+              void handleImport(event.target.files?.[0]);
+              event.target.value = '';
+            }} />
             <button type="button" className="btn-secondary" onClick={() => setConfirmKind('restore')}><RefreshCw className="h-4 w-4" aria-hidden="true" /> Restore built-in bank</button>
           </div>
           <div className="mt-6 rounded-2xl border border-rose-400/20 bg-rose-500/[0.04] p-4">
@@ -388,7 +406,7 @@ export function SettingsPage() {
 
         <section className="glass-soft rounded-3xl p-5 text-center sm:p-6">
           <p className="text-sm font-bold text-slate-200">CodeVault <span className="text-slate-500">v1.0.0</span></p>
-          <p className="mt-1 text-xs text-slate-500">Open source under the MIT License · 468 seeded questions · 13 domains · local-first by default</p>
+          <p className="mt-1 text-xs text-slate-500">Open source under the MIT License · {formatNumber(SEED_QUESTIONS.length)} seeded questions · 13 domains · local-first by default</p>
         </section>
       </div>
 

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { HashRouter, Link, Route, Routes, useLocation } from 'react-router-dom';
 import { MotionConfig } from 'framer-motion';
 import { AlertTriangle, Loader2, RotateCcw } from 'lucide-react';
+import { SEED_QUESTIONS } from './data/bank';
 import { ensureSeeded } from './data/db';
 import { useAppSettings } from './hooks/useAppSettings';
 import { Layout } from './components/Layout';
@@ -50,7 +51,7 @@ function Splash() {
         <div className="mt-8 flex items-center justify-center gap-2 text-xs font-semibold text-slate-400">
           <Loader2 className="h-4 w-4 animate-spin text-cyan-300" aria-hidden="true" /> Loading your vault…
         </div>
-        <p className="mt-3 text-[11px] text-slate-600">Seeding 468 questions into local storage</p>
+        <p className="mt-3 text-[11px] text-slate-600">Seeding {SEED_QUESTIONS.length} questions into local storage</p>
       </div>
     </div>
   );

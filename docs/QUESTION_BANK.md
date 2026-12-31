@@ -1,13 +1,13 @@
 # Question bank
 
-CodeVault ships with **468 hand-authored questions** covering **13 domains**.
+CodeVault ships with **992 hand-authored questions** covering **13 domains** (468 core + 524 merged bonus questions).
 
 ## Counts
 
 | Dimension | Distribution |
 | --- | --- |
-| Domains | 13 × 36 questions |
-| Difficulty | 117 beginner · 117 intermediate · 117 advanced · 117 expert |
+| Domains | 13 × 36 core questions + 524 merged bonus questions |
+| Difficulty | 300 beginner · 330 intermediate · 230 advanced · 132 expert |
 | Answer positions (shipped) | Deterministically balanced across A–D; `npm run validate:bank` prints the current spread |
 
 ### Domains
@@ -106,8 +106,9 @@ The answer index in the authoring file is readable (often `1` or `2`). At load t
 
 `npm run validate:bank` (`scripts/validate-bank.mjs`) checks:
 
-- Exactly 13 categories and 36 questions per category (468 total).
-- 117 questions per difficulty tier.
+- Exactly 13 categories, at least 36 questions per category (992 total).
+- At least 117 questions per difficulty tier.
+- 468 core questions with stable `seed-<category>-NNN` ids, plus 524 bonus questions with prompt-hash ids (`seed-bonus-<category>-<hash>`).
 - Each question has exactly 4 options.
 - No empty option text.
 - Options are distinct (case-insensitive).
@@ -122,14 +123,14 @@ It exits non-zero on failure, which makes it suitable for CI.
 
 - **Question Bank** lists all questions with search, category, difficulty and source filters.
 - **Edit** works on every question, including built-in ones. Built-in edits survive normal seeding because `ensureSeeded()` only adds missing ids.
-- **Delete** is available for custom and note-generated questions. Built-in questions are protected; edit them instead, or use **Settings → Restore built-in bank** to return all 468 to their authored state.
+- **Delete** is available for custom and note-generated questions. Built-in questions are protected; edit them instead, or use **Settings → Restore built-in bank** to return all 992 to their authored state.
 - **Add question** creates a `manual` question with a generated id. It is immediately eligible for Quick Play, Custom Mix, category runs, difficulty tiers, Survival and Daily Challenge? Daily Challenge uses seed questions only, by design, so the daily set stays stable across custom additions.
 - **Settings → Clear note data & custom questions** removes all `notes` and `manual` questions plus scanned notes.
 
 ## Adding or changing questions
 
 1. Add `q(...)` calls to the relevant `src/data/bank/<domain>.ts` file, or create a new file and register it in `RAW_BY_CATEGORY` in `src/data/bank/index.ts`.
-2. Keep 36 per domain (or update `scripts/validate-bank.mjs` if you intentionally change the target).
+2. Add core questions in groups that keep the 36-per-domain baseline, or append deduplicated questions to `src/data/bank/forgeBonus.ts` using prompt-hash ids.
 3. Run `npm run validate:bank`.
 4. Bump `SEED_VERSION` in `src/data/bank/index.ts` when the shipped bank changes.
 5. Run `npm run build`.

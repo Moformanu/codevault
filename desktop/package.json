@@ -1,0 +1,16 @@
+{
+  "name": "codevault-desktop",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Optional Electron shell for CodeVault with native folder access",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "dev": "node dev.cjs",
+    "dist": "electron-builder --config electron-builder.yml"
+  },
+  "devDependencies": {
+    "electron": "^34.0.0",
+    "electron-builder": "^26.0.0"
+  }
+}

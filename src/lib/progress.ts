@@ -1,4 +1,8 @@
-import { db, defaultProgress, getProgress, type Attempt, type CategoryStat, type Progress } from '../data/db';
+import {
+  db, defaultProgress, getProgress,
+  type AchievementRow, type Attempt, type CategoryStat, type DailyActivity,
+  type NoteDoc, type NoteSource, type Progress, type ReviewItem,
+} from '../data/db';
 import type { Question } from '../data/bank/types';
 import {
   ACHIEVEMENTS,
@@ -181,19 +185,47 @@ export async function resetProgress(): Promise<void> {
   );
 }
 
+export interface BackupSnapshot {
+  app: string;
+  version: number;
+  exportedAt?: string;
+  progress?: Progress;
+  categoryStats?: CategoryStat[];
+  dailyActivity?: DailyActivity[];
+  achievements?: AchievementRow[];
+  customQuestions?: Question[];
+  noteSources?: NoteSource[];
+  noteDocs?: NoteDoc[];
+  attempts?: Attempt[];
+  reviewItems?: ReviewItem[];
+}
+
 export async function exportBackup(): Promise<string> {
-  const [progress, categoryStats, dailyActivity, achievements, customQuestions, noteSources] = await Promise.all([
+  const [
+    progress,
+    categoryStats,
+    dailyActivity,
+    achievements,
+    customQuestions,
+    noteSources,
+    noteDocs,
+    attempts,
+    reviewItems,
+  ] = await Promise.all([
     getProgress(),
     db.categoryStats.toArray(),
     db.dailyActivity.toArray(),
     db.achievements.toArray(),
     db.questions.filter((question) => question.source !== 'seed').toArray(),
     db.noteSources.toArray(),
+    db.noteDocs.toArray(),
+    db.attempts.toArray(),
+    db.reviewItems.toArray(),
   ]);
   return JSON.stringify(
     {
       app: 'CodeVault',
-      version: 1,
+      version: 2,
       exportedAt: new Date().toISOString(),
       progress,
       categoryStats,
@@ -201,9 +233,57 @@ export async function exportBackup(): Promise<string> {
       achievements,
       customQuestions,
       noteSources,
+      noteDocs,
+      attempts,
+      reviewItems,
     },
     null,
     2,
+  );
+}
+
+/** Restore a JSON snapshot produced by exportBackup(). Built-in seed questions are left intact. */
+export async function importBackup(raw: string): Promise<void> {
+  let data: BackupSnapshot;
+  try {
+    data = JSON.parse(raw) as BackupSnapshot;
+  } catch {
+    throw new Error('That file is not valid JSON.');
+  }
+  if (!data || data.app !== 'CodeVault' || typeof data !== 'object') {
+    throw new Error('That file is not a CodeVault backup.');
+  }
+  const arrayFields = ['categoryStats', 'dailyActivity', 'achievements', 'customQuestions', 'noteSources', 'noteDocs', 'attempts', 'reviewItems'] as const;
+  for (const field of arrayFields) {
+    if (data[field] !== undefined && !Array.isArray(data[field])) {
+      throw new Error(`Backup field "${field}" is invalid.`);
+    }
+  }
+
+  await db.transaction(
+    'rw',
+    [db.progress, db.categoryStats, db.dailyActivity, db.achievements, db.questions, db.reviewItems, db.noteSources, db.noteDocs, db.attempts],
+    async () => {
+      await db.attempts.clear();
+      await db.reviewItems.clear();
+      await db.categoryStats.clear();
+      await db.dailyActivity.clear();
+      await db.achievements.clear();
+      await db.noteSources.clear();
+      await db.noteDocs.clear();
+      await db.questions.filter((question) => question.source !== 'seed').delete();
+
+      if (data.progress) await db.progress.put({ ...defaultProgress(), ...data.progress, id: 'me' });
+      else await db.progress.put(defaultProgress());
+      if (data.categoryStats?.length) await db.categoryStats.bulkPut(data.categoryStats);
+      if (data.dailyActivity?.length) await db.dailyActivity.bulkPut(data.dailyActivity);
+      if (data.achievements?.length) await db.achievements.bulkPut(data.achievements);
+      if (data.customQuestions?.length) await db.questions.bulkPut(data.customQuestions);
+      if (data.noteSources?.length) await db.noteSources.bulkPut(data.noteSources);
+      if (data.noteDocs?.length) await db.noteDocs.bulkPut(data.noteDocs);
+      if (data.attempts?.length) await db.attempts.bulkPut(data.attempts);
+      if (data.reviewItems?.length) await db.reviewItems.bulkPut(data.reviewItems);
+    },
   );
 }
 

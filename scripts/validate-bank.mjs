@@ -65,21 +65,30 @@ for (const question of SEED_QUESTIONS) {
   }
 }
 
-const expectedPerCategory = 36;
+const expectedCategories = 13;
+const minPerCategory = 36;
+const minPerDifficulty = 117;
+if (Object.keys(categoryCounts).length !== expectedCategories) {
+  errors.push(`expected ${expectedCategories} categories, found ${Object.keys(categoryCounts).length}`);
+}
 for (const [category, count] of Object.entries(categoryCounts)) {
-  if (count !== expectedPerCategory) {
-    errors.push(`category ${category}: expected ${expectedPerCategory} questions, found ${count}`);
+  if (count < minPerCategory) {
+    errors.push(`category ${category}: expected at least ${minPerCategory} questions, found ${count}`);
   }
 }
 for (const difficulty of difficulties) {
-  if ((difficultyCounts[difficulty] || 0) !== 117) {
-    errors.push(`difficulty ${difficulty}: expected 117 questions (9 x 13), found ${difficultyCounts[difficulty] || 0}`);
+  if ((difficultyCounts[difficulty] || 0) < minPerDifficulty) {
+    errors.push(`difficulty ${difficulty}: expected at least ${minPerDifficulty} questions, found ${difficultyCounts[difficulty] || 0}`);
   }
 }
+const coreCount = SEED_QUESTIONS.filter((q) => !q.id.startsWith('seed-bonus-')).length;
+const bonusCount = SEED_QUESTIONS.length - coreCount;
+if (coreCount !== 468) errors.push(`expected 468 core questions, found ${coreCount}`);
+if (bonusCount < 500) errors.push(`expected at least 500 merged bonus questions, found ${bonusCount}`);
 
 console.log('CodeVault question bank validation');
 console.log('──────────────────────────────────');
-console.log(`Total questions : ${SEED_QUESTIONS.length}`);
+console.log(`Total questions : ${SEED_QUESTIONS.length} (${coreCount} core + ${bonusCount} merged)`);
 console.log(`Categories      : ${Object.keys(categoryCounts).length}`);
 console.log('Per category    :', categoryCounts);
 console.log('Per difficulty  :', difficultyCounts);

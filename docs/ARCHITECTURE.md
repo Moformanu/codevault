@@ -45,9 +45,9 @@ CodeVault is a browser-only single-page React application. It has no backend: ev
 ## 3. Question bank
 
 - `src/data/bank/types.ts` defines `SeedQuestion`, `Question`, `Difficulty`, `DIFFICULTY_META`.
-- Thirteen category files each export 36 `SeedQuestion` values through the tiny `q()` authoring helper.
-- `src/data/bank/index.ts` concatenates them, assigns stable ids (`<category>-<index>`), adds `source: 'seed'`, `createdAt`, `timesSeen` and `timesCorrect`, and deterministically shuffles options per question using a hash of the prompt and a mulberry32 PRNG.
-- `scripts/validate-bank.mjs` enforces 36 per category, 117 per difficulty, four non-empty distinct options, an in-range answer, a non-trivial explanation, and prints answer-position spread.
+- Thirteen category files each export 36 core `SeedQuestion` values through the tiny `q()` authoring helper; `forgeBonus.ts` adds 524 deduplicated bonus questions mapped onto those domains.
+- `src/data/bank/index.ts` concatenates them, assigns stable ids (`seed-<category>-NNN` for core, `seed-bonus-<category>-<prompt-hash>` for bonus), adds `source: 'seed'`, `createdAt`, `timesSeen` and `timesCorrect`, and deterministically shuffles options per question using a hash of the id and a mulberry32 PRNG. Appending bonus questions never renumbers existing ids or invalidates saved progress.
+- `scripts/validate-bank.mjs` enforces 13 categories with at least 36 questions each, 468 core + 524 bonus, at least 117 per difficulty, four non-empty distinct options, an in-range answer, a non-trivial explanation, and prints answer-position spread.
 
 ## 4. Quiz lifecycle
 

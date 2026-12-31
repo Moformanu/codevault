@@ -87,6 +87,13 @@ export interface AchievementRow {
   unlockedAt: number;
 }
 
+/** Persisted File System Access API directory handle for one-click rescans. */
+export interface FolderHandleRow {
+  id?: number;
+  name: string;
+  handle: FileSystemDirectoryHandle;
+}
+
 class CodeVaultDB extends Dexie {
   questions!: Table<Question, string>;
   attempts!: Table<Attempt, number>;
@@ -98,6 +105,7 @@ class CodeVaultDB extends Dexie {
   noteSources!: Table<NoteSource, string>;
   noteDocs!: Table<NoteDoc, string>;
   achievements!: Table<AchievementRow, string>;
+  handles!: Table<FolderHandleRow, number>;
 
   constructor() {
     super('codevault-trivia');
@@ -112,6 +120,9 @@ class CodeVaultDB extends Dexie {
       noteSources: 'id, lastScanAt',
       noteDocs: 'id, sourceId, name, ext',
       achievements: 'id, unlockedAt',
+    });
+    this.version(2).stores({
+      handles: '++id, name',
     });
   }
 }

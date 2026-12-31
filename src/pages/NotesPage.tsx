@@ -25,8 +25,12 @@ import { CATEGORIES } from '../data/categories';
 import { DIFFICULTIES, DIFFICULTY_META, type Difficulty } from '../data/bank/types';
 import { useAppSettings } from '../hooks/useAppSettings';
 import {
-  canUseNativeDirectoryPicker,
-  scanBrowserDirectory,
+  accessModeLabel,
+  forgetPersistedHandles,
+  getAccessMode,
+  rescanPersistedHandles,
+  savedFolderCount,
+  scanFolders,
   scanFileList,
   type ScanGroup,
   type ScanProgress,
@@ -79,15 +83,9 @@ export function NotesPage() {
   const [deleting, setDeleting] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const dirInputRef = useRef<HTMLInputElement>(null);
   const abortRef = useRef<AbortController | null>(null);
-
-  useEffect(() => {
-    if (dirInputRef.current) {
-      dirInputRef.current.setAttribute('webkitdirectory', '');
-      dirInputRef.current.setAttribute('directory', '');
-    }
-  }, []);
+  const accessMode = getAccessMode();
+  const savedFolders = useLiveQuery(() => savedFolderCount(), [], 0);
 
   useEffect(() => {
     if (sources.length === 0) {
@@ -162,16 +160,20 @@ export function NotesPage() {
       setScanning(false);
       setScanProgress(null);
       if (fileInputRef.current) fileInputRef.current.value = '';
-      if (dirInputRef.current) dirInputRef.current.value = '';
     }
   };
 
   const handleScanFolder = () => {
-    if (canUseNativeDirectoryPicker()) {
-      void runScan(() => scanBrowserDirectory((progress) => setScanProgress(progress)));
-      return;
-    }
-    dirInputRef.current?.click();
+    void runScan(() => scanFolders((progress) => setScanProgress(progress)));
+  };
+
+  const handleRescanSaved = () => {
+    void runScan(() => rescanPersistedHandles((progress) => setScanProgress(progress)));
+  };
+
+  const handleForgetSaved = async () => {
+    await forgetPersistedHandles();
+    pushToast({ title: 'Saved folders forgotten', message: 'You can re-grant folder access by scanning a folder again.', variant: 'success' });
   };
 
   const handleFilesPicked = (fileList: FileList | null) => {
@@ -349,7 +351,26 @@ export function NotesPage() {
       />
 
       <input ref={fileInputRef} type="file" multiple className="hidden" onChange={(event) => handleFilesPicked(event.target.files)} />
-      <input ref={dirInputRef} type="file" multiple className="hidden" onChange={(event) => handleFilesPicked(event.target.files)} />
+
+      {/* Access mode & saved folder handles */}
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-800/70 bg-slate-900/30 px-4 py-3">
+        <p className="flex items-center gap-2 text-xs text-slate-400">
+          <Lock className="h-3.5 w-3.5 text-cyan-300" aria-hidden="true" />
+          <span className="font-semibold text-slate-200">{accessModeLabel(accessMode)}</span>
+          <span className="text-slate-600">·</span>
+          <span>Files are read locally on your device</span>
+        </p>
+        {accessMode === 'fsapi' && savedFolders > 0 ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" className="btn-secondary btn-sm" onClick={handleRescanSaved} disabled={busy}>
+              <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" /> Rescan saved folders ({savedFolders})
+            </button>
+            <button type="button" className="btn-secondary btn-sm border-rose-400/20 text-rose-200 hover:bg-rose-500/10" onClick={() => void handleForgetSaved()} disabled={busy}>
+              Forget saved
+            </button>
+          </div>
+        ) : null}
+      </div>
 
       {/* Scan status */}
       {(scanning || scanErrors.length > 0) ? (
@@ -532,7 +553,7 @@ export function NotesPage() {
                 </button>
               </div>
               <p className="mt-4 text-[11px] leading-relaxed text-slate-500">
-                Folder picking works in Chromium-based browsers. In other browsers, use “Pick files” — it reads only the files you select.
+                In the desktop app, folders are opened with a native dialog. In Chromium browsers, granted folder handles are remembered for one-click rescans; in other browsers, use “Pick files” — it reads only the files you select.
               </p>
             </div>
           ) : (

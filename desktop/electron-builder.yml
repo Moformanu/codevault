@@ -1,0 +1,23 @@
+appId: com.codevault.trivia
+productName: CodeVault
+directories:
+  output: release
+  buildResources: assets
+files:
+  - main.cjs
+  - preload.cjs
+  - dev.cjs
+  - package.json
+extraResources:
+  - from: ../dist
+    to: dist
+asar: true
+win:
+  target:
+    - nsis
+mac:
+  target:
+    - dmg
+linux:
+  target:
+    - AppImage
