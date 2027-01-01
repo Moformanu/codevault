@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+﻿import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { useLiveQuery } from 'dexie-react-hooks';
@@ -12,6 +12,7 @@ import {
   SlidersHorizontal,
   Sparkles,
   Target,
+  Users,
   Zap,
   type LucideIcon,
 } from 'lucide-react';
@@ -117,7 +118,7 @@ export function PlayHub() {
       accent: '#fbbf24',
       meta: '10 questions · fresh daily',
       config: dailyConfig(),
-      actionLabel: 'Play Today’s Set',
+      actionLabel: "Play Today's Set",
     },
     {
       id: 'review',
@@ -141,6 +142,16 @@ export function PlayHub() {
       actionLabel: noteQuestionCount > 0 ? 'Quiz My Notes' : 'Open Notes Studio',
       disabled: noteQuestionCount === 0,
       to: noteQuestionCount === 0 ? '/notes' : undefined,
+    },
+    {
+      id: 'group',
+      title: 'Group Play',
+      description: 'Create a room code, invite friends, and compete on the same questions with a live scoreboard.',
+      icon: Users,
+      accent: '#2dd4bf',
+      meta: 'Online room · live scores',
+      actionLabel: 'Open Group Play',
+      to: '/group',
     },
   ];
 
@@ -166,9 +177,14 @@ export function PlayHub() {
         title="Choose your run."
         description={`${formatNumber(questionCount)} questions are loaded and ready. Pick a format, set your focus, and let the streak build.`}
         actions={
-          <Link to="/notes" className="btn-secondary">
-            <FolderOpen className="h-4 w-4" aria-hidden="true" /> Notes Studio
-          </Link>
+          <div className="flex flex-wrap gap-2">
+            <Link to="/group" className="btn-secondary">
+              <Users className="h-4 w-4" aria-hidden="true" /> Group Play
+            </Link>
+            <Link to="/notes" className="btn-secondary">
+              <FolderOpen className="h-4 w-4" aria-hidden="true" /> Notes Studio
+            </Link>
+          </div>
         }
       />
 
@@ -286,7 +302,7 @@ export function PlayHub() {
             {customCount} questions
           </p>
           <button type="button" className="btn-primary" onClick={launchCustom} disabled={loading}>
-            <Sparkles className="h-4 w-4" aria-hidden="true" /> Build & start
+            <Sparkles className="h-4 w-4" aria-hidden="true" /> Build &amp; start
           </button>
         </div>
       </section>

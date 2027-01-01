@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+﻿import { useEffect, useState } from 'react';
 import { HashRouter, Link, Route, Routes, useLocation } from 'react-router-dom';
 import { MotionConfig } from 'framer-motion';
 import { AlertTriangle, Loader2, RotateCcw } from 'lucide-react';
@@ -19,6 +19,8 @@ import { BankPage } from './pages/BankPage';
 import { AchievementsPage } from './pages/AchievementsPage';
 import { StatsPage } from './pages/StatsPage';
 import { SettingsPage } from './pages/SettingsPage';
+import { GroupPlayPage } from './pages/GroupPlayPage';
+import { GroupGamePage } from './pages/GroupGamePage';
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -101,12 +103,14 @@ export default function App() {
 
   return (
     <MotionConfig reducedMotion={settings.reduceMotion ? 'always' : 'never'}>
-      <HashRouter>
+      <HashRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
         <ScrollToTop />
         <Routes>
           <Route element={<Layout />}>
             <Route index element={<Dashboard />} />
             <Route path="play" element={<PlayHub />} />
+            <Route path="group" element={<GroupPlayPage />} />
+            <Route path="group/game" element={<GroupGamePage />} />
             <Route path="quiz" element={<QuizPage />} />
             <Route path="results" element={<ResultsPage />} />
             <Route path="categories" element={<CategoriesPage />} />

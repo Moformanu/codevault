@@ -150,29 +150,48 @@ export async function getProgress(): Promise<Progress> {
   const existing = await db.progress.get('me');
   if (existing) return existing;
   const fresh = defaultProgress();
-  await db.progress.add(fresh);
+  await db.progress.put(fresh);
   return fresh;
+}
+
+let seedInFlight: Promise<void> | null = null;
+
+async function runSeed(): Promise<void> {
+  // Single atomic readwrite transaction: IndexedDB serializes overlapping rw
+  // transactions (even across tabs / StrictMode double-effects), so the second
+  // caller re-reads after the first commits and finds nothing missing.
+  await db.transaction('rw', [db.questions, db.settings, db.progress], async () => {
+    const versionRow = await db.settings.get('seedVersion');
+    const currentVersion = typeof versionRow?.value === 'number' ? versionRow.value : 0;
+
+    const existing = await db.questions.bulkGet(SEED_QUESTIONS.map((question) => question.id));
+    const missing = SEED_QUESTIONS.filter((_, index) => !existing[index]);
+    if (missing.length > 0) {
+      await db.questions.bulkAdd(missing);
+    }
+
+    if (currentVersion < SEED_VERSION) {
+      await db.settings.put({ key: 'seedVersion', value: SEED_VERSION });
+    }
+
+    const progress = await db.progress.get('me');
+    if (!progress) await db.progress.put(defaultProgress());
+  });
 }
 
 /**
  * Idempotent seed: adds any built-in questions that are not already present.
  * Existing rows are left untouched so user edits to core questions survive.
+ * Safe under React StrictMode double-effects and concurrent tabs.
  */
-export async function ensureSeeded(): Promise<void> {
-  const versionRow = await db.settings.get('seedVersion');
-  const currentVersion = typeof versionRow?.value === 'number' ? versionRow.value : 0;
-
-  const existing = await db.questions.bulkGet(SEED_QUESTIONS.map((question) => question.id));
-  const missing = SEED_QUESTIONS.filter((_, index) => !existing[index]);
-  if (missing.length > 0) {
-    await db.questions.bulkAdd(missing);
+export function ensureSeeded(): Promise<void> {
+  if (!seedInFlight) {
+    seedInFlight = runSeed().catch((err) => {
+      seedInFlight = null;
+      throw err;
+    });
   }
-
-  if (currentVersion < SEED_VERSION) {
-    await db.settings.put({ key: 'seedVersion', value: SEED_VERSION });
-  }
-
-  await getProgress();
+  return seedInFlight;
 }
 
 /** Restore the built-in bank to its authored state (used by Settings → Reset). */
